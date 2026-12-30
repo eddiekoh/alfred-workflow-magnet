@@ -22,8 +22,25 @@ function run() {
     Math.max(0, Math.min(y + h, a.y + a.h) - Math.max(y, a.y))
   const area = areas.reduce((best, a) => (overlap(a) > overlap(best) ? a : best))
 
-  win.size = [Math.min(Math.round(area.w * 0.6), 1025), Math.min(Math.round(area.h * 0.6), 900)]
-  // Some apps have a minimum size, so centre using the size the window really got
-  const [newW, newH] = win.size()
-  win.position = [Math.round(area.x + (area.w - newW) / 2), Math.round(area.y + (area.h - newH) / 2)]
+  const want = [Math.min(Math.round(area.w * 0.6), 1025), Math.min(Math.round(area.h * 0.6), 900)]
+  const centre = ([cw, ch]) => [Math.round(area.x + (area.w - cw) / 2), Math.round(area.y + (area.h - ch) / 2)]
+
+  // Some apps ignore one request: resize, move, then resize again
+  win.size = want
+  win.position = centre(want)
+  delay(0.2)
+  win.size = want
+  delay(0.2)
+  // Centre using the size the window really got
+  const got = win.size()
+  win.position = centre(got)
+
+  // Say so if the app refused the size, instead of failing silently
+  if (Math.abs(got[0] - want[0]) > 20 || Math.abs(got[1] - want[1]) > 20) {
+    const me = Application.currentApplication()
+    me.includeStandardAdditions = true
+    me.displayNotification(`Asked for ${want.join(" x ")}, got ${got.join(" x ")}`, {
+      withTitle: `${front.name()} did not resize`
+    })
+  }
 }
