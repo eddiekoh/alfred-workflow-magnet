@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Magnet window positions via Alfred: `mag top left`, `mag max`, ..."""
-import json, subprocess, sys
+import json, os, subprocess, sys
 
 # name -> (aliases, key code or char, is_key_code)
 POSITIONS = [
@@ -21,12 +21,17 @@ POSITIONS = [
     ("Maximize", ["maximize", "maximise", "max", "full"], 36, True),
     ("Center", ["center", "centre", "c"], "c", False),
     ("Restore", ["restore"], 51, True),
+    ("Reasonable Size", ["reasonable size", "reasonable", "rs"], None, False),  # no Magnet shortcut
 ]
 
 def press(key, is_code):
     what = "key code %d" % key if is_code else 'keystroke "%s"' % key
     script = 'tell application "System Events" to %s using {control down, option down}' % what
     subprocess.run(["osascript", "-e", script], check=False)
+
+def reasonable_size():
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "reasonable.js")
+    return subprocess.run(["osascript", "-l", "JavaScript", script], check=False).returncode
 
 def main(argv):
     cmd = argv[1] if len(argv) > 1 else ""
@@ -36,7 +41,8 @@ def main(argv):
         for name, aliases, key, is_code in POSITIONS:
             if query and query not in name.lower() and not any(query in a for a in aliases):
                 continue
-            items.append({"uid": name, "title": name, "subtitle": "Magnet: move window to %s" % name,
+            items.append({"uid": name, "title": name, "subtitle": "Magnet: move window to %s" % name if key is not None
+                                      else "60% of the screen (max 1025 x 900), centred",
                           "arg": name, "valid": True,
                           "icon": {"path": "icons/%s.png" % name.lower().replace(" ", "-")},
                           "match": name.lower() + " " + " ".join(aliases)})
@@ -44,6 +50,8 @@ def main(argv):
     elif cmd == "go":
         for name, aliases, key, is_code in POSITIONS:
             if query == name.lower() or query in aliases:
+                if key is None:
+                    return reasonable_size()
                 press(key, is_code)
                 return 0
         return 1
