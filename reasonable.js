@@ -25,18 +25,23 @@ function run() {
   const want = [Math.min(Math.round(area.w * 0.6), 1025), Math.min(Math.round(area.h * 0.6), 900)]
   const centre = ([cw, ch]) => [Math.round(area.x + (area.w - cw) / 2), Math.round(area.y + (area.h - ch) / 2)]
 
-  // Some apps ignore one request: resize, move, then resize again
+  const off = size => Math.abs(size[0] - want[0]) > 20 || Math.abs(size[1] - want[1]) > 20
+
+  // Resize and move once, with no pauses, so it happens in one quick step
   win.size = want
   win.position = centre(want)
-  delay(0.2)
-  win.size = want
-  delay(0.2)
-  // Centre using the size the window really got
-  const got = win.size()
-  win.position = centre(got)
+  let got = win.size()
+  // Some apps ignore the first request: only then try again
+  if (off(got)) {
+    delay(0.1)
+    win.size = want
+    got = win.size()
+    // Centre using the size the window really got
+    win.position = centre(got)
+  }
 
   // Say so if the app refused the size, instead of failing silently
-  if (Math.abs(got[0] - want[0]) > 20 || Math.abs(got[1] - want[1]) > 20) {
+  if (off(got)) {
     const me = Application.currentApplication()
     me.includeStandardAdditions = true
     me.displayNotification(`Asked for ${want.join(" x ")}, got ${got.join(" x ")}`, {
